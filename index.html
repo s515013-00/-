@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111c21">
+  <title>棋間 — 五子棋</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #172126;
+      --muted: #83908e;
+      --paper: #f4f1e8;
+      --mint: #a9d9c5;
+      --mint-dark: #234d40;
+      --line: rgba(230, 237, 226, .1);
+      font-family: "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--paper);
+      background: #111c21;
+      background-image: radial-gradient(ellipse at 50% -20%, #263b3a 0, transparent 53%),
+                        linear-gradient(135deg, rgba(255,255,255,.018) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.018) 50%, rgba(255,255,255,.018) 75%, transparent 75%);
+      background-size: auto, 8px 8px;
+    }
+    button { font: inherit; }
+    .app { width: min(1180px, 100% - 48px); margin: 0 auto; padding: 32px 0 38px; }
+    header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 27px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark { width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid rgba(169,217,197,.32); border-radius: 13px; color: var(--mint); background: rgba(169,217,197,.08); }
+    .brand-mark svg { width: 23px; }
+    .brand-name { font-size: 17px; font-weight: 700; letter-spacing: .1em; }
+    .brand-sub { color: #82908e; font-size: 11px; letter-spacing: .12em; margin-top: 2px; }
+    .header-note { color: #84918e; font-size: 12px; letter-spacing: .06em; }
+    main { display: grid; grid-template-columns: minmax(0, 1fr) 292px; gap: 30px; align-items: start; }
+    .board-column { min-width: 0; }
+    .board-heading { display: flex; align-items: end; justify-content: space-between; margin: 0 4px 14px; }
+    .eyebrow { color: var(--mint); font-size: 10px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; }
+    h1 { margin: 5px 0 0; font-size: clamp(20px, 3vw, 25px); font-weight: 600; letter-spacing: .04em; }
+    .board-size { color: #7b8887; font-size: 11px; letter-spacing: .09em; }
+    .board-frame { position: relative; width: 100%; aspect-ratio: 1; padding: clamp(14px, 3.1vw, 28px); border: 1px solid rgba(255,255,255,.13); border-radius: 7px; background: #d9bc82; box-shadow: 0 24px 70px rgba(0,0,0,.28), inset 0 0 0 5px rgba(255,255,255,.09); overflow: hidden; }
+    canvas { display: block; width: 100%; height: 100%; border-radius: 2px; touch-action: manipulation; cursor: crosshair; outline: none; }
+    canvas:focus-visible { box-shadow: 0 0 0 3px #a9d9c5; }
+    .board-foot { display: flex; align-items: center; justify-content: space-between; margin: 13px 4px 0; color: #7f8b89; font-size: 11px; }
+    .board-foot span:first-child { display: flex; align-items: center; gap: 7px; }
+    .live-dot { width: 6px; height: 6px; border-radius: 50%; background: #a9d9c5; box-shadow: 0 0 9px rgba(169,217,197,.7); }
+    aside { padding-top: 35px; }
+    .panel { border: 1px solid var(--line); border-radius: 12px; background: rgba(25,39,43,.78); box-shadow: 0 14px 40px rgba(0,0,0,.12); overflow: hidden; }
+    .panel-section { padding: 20px; }
+    .panel-section + .panel-section { border-top: 1px solid var(--line); }
+    .section-label { color: #788784; font-size: 10px; font-weight: 700; letter-spacing: .17em; }
+    .turn-card { display: flex; align-items: center; gap: 13px; margin-top: 16px; padding: 13px; border: 1px solid rgba(169,217,197,.2); border-radius: 9px; background: rgba(169,217,197,.07); transition: .2s ease; }
+    .stone-icon { flex: 0 0 34px; height: 34px; border-radius: 50%; box-shadow: inset -5px -6px 9px rgba(0,0,0,.32), inset 2px 2px 5px rgba(255,255,255,.16), 0 3px 7px rgba(0,0,0,.22); }
+    .stone-icon.black { background: radial-gradient(circle at 32% 27%, #535b58, #202626 66%); }
+    .stone-icon.white { background: radial-gradient(circle at 32% 27%, #fffef7, #dbd7cb 72%); }
+    .turn-title { color: #92a19d; font-size: 11px; }
+    .turn-name { margin-top: 3px; color: #f4f1e8; font-size: 15px; font-weight: 600; }
+    .turn-card.winner { border-color: rgba(169,217,197,.48); background: rgba(169,217,197,.13); }
+    .score-row { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; }
+    .score-side { display: flex; align-items: center; gap: 9px; color: #bac3bb; font-size: 12px; }
+    .score-side .stone-icon { flex-basis: 20px; height: 20px; }
+    .score { color: var(--paper); font-size: 19px; font-variant-numeric: tabular-nums; }
+    .score-divider { width: 1px; height: 32px; background: var(--line); }
+    .actions { display: grid; gap: 9px; }
+    .action { width: 100%; display: flex; justify-content: center; align-items: center; gap: 9px; padding: 11px 12px; color: #dce4dc; border: 1px solid rgba(230,237,226,.13); border-radius: 7px; background: #202f32; cursor: pointer; transition: background .16s, border-color .16s, transform .16s; font-size: 12px; font-weight: 600; }
+    .action:hover:not(:disabled) { border-color: rgba(169,217,197,.45); background: #2a3c3c; transform: translateY(-1px); }
+    .action:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+    .action.primary { color: #162622; border-color: #a9d9c5; background: #a9d9c5; }
+    .action.primary:hover { background: #bde6d4; }
+    .action:disabled { opacity: .4; cursor: not-allowed; }
+    .action svg { width: 15px; height: 15px; }
+    .moves-head { display: flex; align-items: center; justify-content: space-between; }
+    .move-count { padding: 3px 7px; color: #9caaa3; border: 1px solid var(--line); border-radius: 20px; font-size: 10px; font-variant-numeric: tabular-nums; }
+    .last-move { margin-top: 12px; color: #c5cec6; font-size: 12px; line-height: 1.6; }
+    .last-move.empty { color: #71807d; }
+    .hint { margin-top: 14px; padding-top: 13px; border-top: 1px solid var(--line); color: #71807d; font-size: 10px; line-height: 1.7; }
+    .hint kbd { padding: 1px 5px; color: #a9b5ae; border: 1px solid #42514f; border-radius: 4px; font: inherit; }
+    footer { margin-top: 28px; color: #586763; font-size: 10px; text-align: center; letter-spacing: .08em; }
+    @media (max-width: 760px) {
+      .app { width: min(600px, 100% - 28px); padding-top: 18px; }
+      header { margin-bottom: 18px; }
+      .header-note { display: none; }
+      main { grid-template-columns: 1fr; gap: 18px; }
+      aside { padding-top: 0; }
+      .board-heading { margin-bottom: 10px; }
+      .panel { display: grid; grid-template-columns: 1fr 1fr; }
+      .panel-section { padding: 15px; }
+      .panel-section + .panel-section { border-top: 0; border-left: 1px solid var(--line); }
+      .panel-section.moves { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); }
+      .board-foot { margin-top: 9px; }
+      footer { margin-top: 18px; }
+    }
+    @media (max-width: 390px) {
+      .app { width: calc(100% - 20px); }
+      .panel-section { padding: 12px; }
+      .turn-card { gap: 9px; padding: 10px; }
+      .stone-icon { flex-basis: 29px; height: 29px; }
+      .board-size { font-size: 9px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M3.5 12h17"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/></svg></div>
+        <div><div class="brand-name">棋間</div><div class="brand-sub">A MOMENT BETWEEN MOVES</div></div>
+      </div>
+      <div class="header-note">落一子，靜候一局</div>
+    </header>
+    <main>
+      <section class="board-column" aria-label="五子棋棋盤">
+        <div class="board-heading"><div><div class="eyebrow">GOMOKU · 01</div><h1>五子棋</h1></div><div class="board-size">15 × 15 棋盤</div></div>
+        <div class="board-frame"><canvas id="board" tabindex="0" role="application" aria-label="五子棋棋盤，黑棋先行。點擊交叉點落子。方向鍵移動游標，Enter 落子。"></canvas></div>
+        <div class="board-foot"><span><i class="live-dot"></i><span id="game-status">對弈進行中</span></span><span id="move-total">第 0 手</span></div>
+      </section>
+      <aside>
+        <div class="panel">
+          <section class="panel-section">
+            <div class="section-label">目前回合</div>
+            <div class="turn-card" id="turn-card"><div class="stone-icon black" id="turn-stone"></div><div><div class="turn-title" id="turn-caption">輪到</div><div class="turn-name" id="turn-name">黑棋</div></div></div>
+            <div class="score-row">
+              <div class="score-side"><i class="stone-icon black"></i><span>黑棋</span><b class="score" id="black-score">0</b></div>
+              <div class="score-divider"></div>
+              <div class="score-side"><i class="stone-icon white"></i><span>白棋</span><b class="score" id="white-score">0</b></div>
+            </div>
+          </section>
+          <section class="panel-section">
+            <div class="section-label">對局操作</div>
+            <div class="actions" style="margin-top:15px">
+              <button class="action" id="undo" type="button" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-2"/></svg>悔棋一步</button>
+              <button class="action primary" id="restart" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/></svg>重新開始</button>
+            </div>
+          </section>
+          <section class="panel-section moves">
+            <div class="moves-head"><div class="section-label">棋局紀錄</div><span class="move-count" id="move-count">0 手</span></div>
+            <div class="last-move empty" id="last-move">棋局尚未開始<br>黑棋先行，請落下第一子。</div>
+            <div class="hint">點擊棋盤交叉點即可落子。<br><kbd>方向鍵</kbd> 移動游標 · <kbd>Enter</kbd> 落子</div>
+          </section>
+        </div>
+      </aside>
+    </main>
+    <footer>黑棋先行 · 連成五子即獲勝</footer>
+  </div>
+  <script>
+    (() => {
+      const SIZE = 15;
+      const boardEl = document.getElementById('board');
+      const ctx = boardEl.getContext('2d');
+      const state = {
+        grid: Array.from({ length: SIZE }, () => Array(SIZE).fill(0)),
+        moves: [], turn: 1, winner: 0, draw: false, cursor: [7, 7],
+        wins: { 1: 0, 2: 0 }, last: null
+      };
+      const $ = id => document.getElementById(id);
+      const padding = 22;
+      let side = 0;
+      const coordinate = n => padding + n * ((side - padding * 2) / (SIZE - 1));
+
+      function resize() {
+        const rect = boardEl.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        side = rect.width;
+        boardEl.width = Math.round(side * dpr);
+        boardEl.height = Math.round(side * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        draw();
+      }
+
+      function draw() {
+        if (!side) return;
+        const grad = ctx.createLinearGradient(0, 0, side, side);
+        grad.addColorStop(0, '#e8d19e'); grad.addColorStop(1, '#d4b77c');
+        ctx.clearRect(0, 0, side, side); ctx.fillStyle = grad; ctx.fillRect(0, 0, side, side);
+        // A faint grain keeps the board warm while leaving every line clear.
+        ctx.strokeStyle = 'rgba(107,75,34,.12)'; ctx.lineWidth = .55;
+        for (let i = 0; i < 9; i++) {
+          const y = 13 + i * (side / 8.5);
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.bezierCurveTo(side * .28, y - 3, side * .7, y + 3, side, y - 1); ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(69,52,30,.78)'; ctx.lineWidth = Math.max(.75, side / 650);
+        for (let i = 0; i < SIZE; i++) {
+          const p = coordinate(i);
+          ctx.beginPath(); ctx.moveTo(coordinate(0), p); ctx.lineTo(coordinate(SIZE - 1), p); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(p, coordinate(0)); ctx.lineTo(p, coordinate(SIZE - 1)); ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(58,43,25,.88)';
+        for (const x of [3, 7, 11]) for (const y of [3, 7, 11]) {
+          ctx.beginPath(); ctx.arc(coordinate(x), coordinate(y), Math.max(1.8, side / 175), 0, Math.PI * 2); ctx.fill();
+        }
+        for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
+          if (state.grid[y][x]) drawStone(x, y, state.grid[y][x]);
+        }
+        if (state.last) {
+          const [x, y] = state.last;
+          ctx.strokeStyle = state.grid[y][x] === 1 ? 'rgba(255,255,255,.9)' : 'rgba(25,35,31,.85)';
+          ctx.lineWidth = Math.max(1.2, side / 260);
+          ctx.beginPath(); ctx.arc(coordinate(x), coordinate(y), side / 86, 0, Math.PI * 2); ctx.stroke();
+        }
+        if (!state.winner && !state.draw) {
+          const [x, y] = state.cursor;
+          if (!state.grid[y][x]) {
+            ctx.strokeStyle = 'rgba(255,255,255,.58)'; ctx.lineWidth = 1;
+            ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.arc(coordinate(x), coordinate(y), side / 72, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+          }
+        }
+      }
+
+      function drawStone(x, y, color) {
+        const px = coordinate(x), py = coordinate(y), r = side / 34;
+        ctx.save(); ctx.shadowColor = 'rgba(42,31,18,.38)'; ctx.shadowBlur = side / 85; ctx.shadowOffsetY = side / 180;
+        const g = ctx.createRadialGradient(px - r * .34, py - r * .38, r * .08, px, py, r);
+        if (color === 1) { g.addColorStop(0, '#656966'); g.addColorStop(.38, '#292e2d'); g.addColorStop(1, '#111615'); }
+        else { g.addColorStop(0, '#fffef7'); g.addColorStop(.58, '#efede5'); g.addColorStop(1, '#c7c2b5'); }
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      }
+
+      function winAt(x, y, color) {
+        for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+          let count = 1;
+          for (const sign of [-1, 1]) {
+            let nx = x + dx * sign, ny = y + dy * sign;
+            while (nx >= 0 && ny >= 0 && nx < SIZE && ny < SIZE && state.grid[ny][nx] === color) {
+              count++; nx += dx * sign; ny += dy * sign;
+            }
+          }
+          if (count >= 5) return true;
+        }
+        return false;
+      }
+
+      function play(x, y) {
+        if (state.winner || state.draw || state.grid[y][x]) return;
+        const color = state.turn;
+        state.grid[y][x] = color; state.moves.push({ x, y, color }); state.last = [x, y]; state.cursor = [x, y];
+        if (winAt(x, y, color)) { state.winner = color; state.wins[color]++; }
+        else if (state.moves.length === SIZE * SIZE) state.draw = true;
+        else state.turn = color === 1 ? 2 : 1;
+        render();
+      }
+
+      function undo() {
+        if (!state.moves.length) return;
+        const move = state.moves.pop(); state.grid[move.y][move.x] = 0;
+        if (state.winner) state.wins[state.winner]--;
+        state.winner = 0; state.draw = false; state.turn = move.color; state.last = state.moves.length ? [state.moves[state.moves.length - 1].x, state.moves[state.moves.length - 1].y] : null;
+        state.cursor = [move.x, move.y]; render(); boardEl.focus({ preventScroll: true });
+      }
+
+      function restart() {
+        state.grid = Array.from({ length: SIZE }, () => Array(SIZE).fill(0));
+        state.moves = []; state.turn = 1; state.winner = 0; state.draw = false; state.cursor = [7, 7]; state.last = null;
+        render(); boardEl.focus({ preventScroll: true });
+      }
+
+      function render() {
+        draw();
+        const finished = state.winner || state.draw;
+        $('turn-stone').className = `stone-icon ${state.turn === 1 ? 'black' : 'white'}`;
+        $('turn-caption').textContent = state.winner ? '本局勝者' : state.draw ? '棋局結果' : '輪到';
+        $('turn-name').textContent = state.winner ? `${state.winner === 1 ? '黑棋' : '白棋'} 獲勝` : state.draw ? '平手' : state.turn === 1 ? '黑棋' : '白棋';
+        $('turn-card').classList.toggle('winner', !!finished);
+        $('game-status').textContent = state.winner ? `${state.winner === 1 ? '黑棋' : '白棋'} 獲勝` : state.draw ? '平手' : '對弈進行中';
+        $('move-total').textContent = `第 ${state.moves.length} 手`;
+        $('move-count').textContent = `${state.moves.length} 手`;
+        $('black-score').textContent = state.wins[1]; $('white-score').textContent = state.wins[2];
+        $('undo').disabled = !state.moves.length;
+        const last = state.moves[state.moves.length - 1];
+        const lastEl = $('last-move');
+        if (!last) { lastEl.className = 'last-move empty'; lastEl.innerHTML = '棋局尚未開始<br>黑棋先行，請落下第一子。'; }
+        else {
+          lastEl.className = 'last-move';
+          lastEl.textContent = state.winner ? `第 ${state.moves.length} 手：${last.color === 1 ? '黑棋' : '白棋'}連成五子，獲得勝利。` : state.draw ? '棋盤已滿，平手。' : `第 ${state.moves.length} 手：${last.color === 1 ? '黑棋' : '白棋'}落子。`;
+        }
+        boardEl.setAttribute('aria-label', finished ? `${state.winner ? (state.winner === 1 ? '黑棋' : '白棋') + '獲勝' : '平手'}，共${state.moves.length}手。` : `五子棋棋盤，${state.turn === 1 ? '黑棋' : '白棋'}下子。方向鍵移動游標，Enter 落子。`);
+      }
+
+      boardEl.addEventListener('click', event => {
+        const rect = boardEl.getBoundingClientRect();
+        const x = Math.round((event.clientX - rect.left - padding) / ((side - padding * 2) / (SIZE - 1)));
+        const y = Math.round((event.clientY - rect.top - padding) / ((side - padding * 2) / (SIZE - 1)));
+        if (x >= 0 && x < SIZE && y >= 0 && y < SIZE) play(x, y);
+      });
+      boardEl.addEventListener('keydown', event => {
+        const [x, y] = state.cursor; let nx = x, ny = y;
+        if (event.key === 'ArrowLeft') nx = Math.max(0, x - 1);
+        else if (event.key === 'ArrowRight') nx = Math.min(SIZE - 1, x + 1);
+        else if (event.key === 'ArrowUp') ny = Math.max(0, y - 1);
+        else if (event.key === 'ArrowDown') ny = Math.min(SIZE - 1, y + 1);
+        else if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); play(x, y); return; }
+        else return;
+        event.preventDefault(); state.cursor = [nx, ny]; draw();
+      });
+      $('undo').addEventListener('click', undo);
+      $('restart').addEventListener('click', restart);
+      if ('ResizeObserver' in window) new ResizeObserver(resize).observe(boardEl);
+      else window.addEventListener('resize', resize);
+      resize(); render();
+    })();
+  </script>
+</body>
+</html>
